@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pesan Roti · Indonesian Bakery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--cream:#F4EBDD;--card:#FBF6EE;--ink:#3B2416;--muted:#8A7563;--maroon:#7B2D3A;--green:#2E9E5B;--line:#E3D5C2}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'DM Sans',system-ui,sans-serif;background:var(--cream);color:var(--ink);padding-bottom:96px}
+h1,h2{font-family:'Fraunces',serif;font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.wrap{max-width:720px;margin:0 auto;padding:0 18px}
+header{padding:28px 0 8px;text-align:center}
+header .brand{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+header h1{font-size:clamp(34px,8vw,52px);margin:10px 0 8px}
+header p{color:var(--muted);font-size:15px;max-width:440px;margin:0 auto}
+.branches{display:flex;gap:8px;justify-content:center;margin:18px 0 6px}
+.pill{border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:9px 16px;border-radius:99px;font:500 14px 'DM Sans';cursor:pointer}
+.pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs{display:flex;gap:20px;overflow-x:auto;padding:14px 2px 0;border-bottom:1px solid var(--line);scrollbar-width:none;position:sticky;top:0;background:var(--cream);z-index:5}
+.tabs::-webkit-scrollbar{display:none}
+.tab{white-space:nowrap;padding:0 0 10px;color:var(--muted);font-size:14px;cursor:pointer;border-bottom:2.5px solid transparent}
+.tab.on{color:var(--ink);font-weight:700;border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding:18px 0}
+.item{background:var(--card);border-radius:18px;padding:14px 10px 12px;text-align:center;position:relative}
+.item .pic{font-size:54px;height:72px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 6px 6px rgba(80,40,10,.18))}
+.item .nm{font-weight:700;font-size:14px;margin-top:6px;min-height:36px;display:flex;align-items:center;justify-content:center}
+.item .pr{color:var(--muted);font-size:13px;margin:2px 0 10px}
+.item .cnt{position:absolute;top:10px;right:12px;font-size:12px;font-weight:700;color:var(--maroon)}
+.item.out{opacity:.45}
+.item .badge{font-size:12px;color:var(--maroon);font-weight:700;padding:7px 0}
+.qty{display:flex;gap:10px;justify-content:center}
+.qty button{width:34px;height:34px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 6px rgba(60,30,10,.12);font:700 18px 'DM Sans';color:var(--ink);cursor:pointer}
+.tray{background:linear-gradient(90deg,#C98A4B,#DDA265 20%,#C68646 45%,#D99B5C 70%,#C17F40);border-radius:20px;padding:12px;box-shadow:inset 0 0 0 6px rgba(120,60,20,.25),0 10px 24px rgba(90,45,10,.25)}
+.tray-in{background:repeating-linear-gradient(90deg,#D9A066 0 26px,#D29758 26px 30px,#DDA66C 30px 70px,#CF9455 70px 73px);border-radius:12px;min-height:130px;display:flex;flex-wrap:wrap;gap:4px;align-content:center;justify-content:center;padding:12px}
+.tray-in span{font-size:40px;filter:drop-shadow(0 4px 3px rgba(70,30,0,.3));animation:drop .35s ease}
+.tray-in .empty{font-family:'Fraunces',serif;font-size:20px;color:rgba(70,35,10,.55);font-weight:700}
+@keyframes drop{from{transform:translateY(-18px) scale(1.2);opacity:0}}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:var(--cream);border-top:1px solid var(--line);z-index:10}
+.bar .wrap{display:flex;align-items:center;gap:12px;padding:0}
+.bar .info{flex:1;font-size:14px;color:var(--muted)}.bar .info b{display:block;color:var(--ink);font-size:17px}
+.btn{background:var(--green);color:#fff;border:0;border-radius:14px;padding:14px 22px;font:700 15px 'DM Sans';cursor:pointer}
+.btn:disabled{opacity:.4}.btn.dark{background:var(--ink)}.btn.full{width:100%}
+.sheet{position:fixed;inset:0;background:rgba(40,20,10,.45);display:none;z-index:20;align-items:flex-end;justify-content:center}
+.sheet.show{display:flex}
+.sheet .box{background:var(--cream);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom))}
+.sheet h2{font-size:30px;margin-bottom:14px}
+.close{float:right;background:none;border:0;font-size:26px;color:var(--muted);cursor:pointer}
+.lines{margin:16px 0;font-size:14px}.lines div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line)}
+.lines .tot{font-weight:700;font-size:16px;border:0}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:15px 'DM Sans';color:var(--ink)}
+.pay{text-align:center}
+.pay .amt{font-family:'Fraunces',serif;font-size:40px;font-weight:800;margin:6px 0}
+.pay .amt em{font-style:normal;color:var(--maroon);background:#F6DCE0;border-radius:8px;padding:0 6px}
+.pay img{width:min(280px,80%);border-radius:16px;background:#fff;padding:10px;margin:14px auto;display:block}
+.note{background:var(--card);border-radius:14px;padding:12px 14px;font-size:13px;color:var(--muted);text-align:left;margin:12px 0}
+.msg{text-align:center;color:var(--muted);padding:40px 0}
+.err{color:var(--maroon);font-size:13px;margin-top:8px;min-height:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Indonesian Bakery · sejak 1985</div>
+    <h1 id="hero">Keluar oven, langsung ke tanganmu.</h1>
+    <p>Pilih rotinya, taruh di nampan, bayar QRIS. Pesanan masuk ke WhatsApp kami.</p>
+    <div class="branches" id="branches"></div>
+  </header>
+  <div class="tray" style="margin:14px 0 4px"><div class="tray-in" id="tray"></div></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="grid" id="grid"><div class="msg">Memuat roti…</div></div>
+</div>
+
+<div class="bar"><div class="wrap">
+  <div class="info"><span id="barCount">Nampan kosong</span><b id="barTotal">Rp0</b></div>
+  <button class="btn" id="btnNext" disabled onclick="openCheckout()">Lanjut</button>
+</div></div>
+
+<div class="sheet" id="sheet"><div class="box" id="sheetBox"></div></div>
+
+<script>
+// ===== CONFIG =====
+const SB_URL='https://usfehuwxyvqvjhveeoxx.supabase.co';
+const SB_KEY='sb_publishable_sos2M20DNLhEk9FtHhvy8g_KCa7WyfQ';
+const WA='6281818778655';
+const QRIS_IMG='qris.png'; // taruh gambar QRIS statis di folder yang sama
+const BRANCHES=[{id:'melur',name:'Jl. Melur'},{id:'delima',name:'Jl. Delima'}];
+// placeholder gambar per kategori (ganti nanti dengan foto)
+const EMOJI={'Donat':'🍩','Roti Isi':'🥐','Bunga':'🥯','Roti Tawar':'🍞','Roti Besar':'🥖','Selai':'🍯','Roti Kering':'🍪','Titipan':'🧁','Dll':'🥨'};
+const PHOTO={}; // {product_id:'url'} kalau foto sudah ada
+
+const sb=supabase.createClient(SB_URL,SB_KEY);
+let branch=localStorage.getItem('ib_branch')||'melur', menu=[], cat='Semua', cart={};
+const rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
+const $=id=>document.getElementById(id);
+const pic=p=>PHOTO[p.id]?`<img src="${PHOTO[p.id]}" style="height:72px">`:(EMOJI[p.category_name]||'🍞');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function renderBranches(){
+  $('branches').innerHTML=BRANCHES.map(b=>`<button class="pill ${b.id===branch?'on':''}" onclick="setBranch('${b.id}')">${b.name}</button>`).join('');
+}
+async function setBranch(id){
+  if(id!==branch&&Object.keys(cart).length&&!confirm('Ganti cabang akan mengosongkan nampan. Lanjut?'))return;
+  branch=id;try{localStorage.setItem('ib_branch',id)}catch(e){}
+  cart={};cat='Semua';renderBranches();await load();
+}
+async function load(){
+  $('grid').innerHTML='<div class="msg">Memuat roti…</div>';
+  const {data,error}=await sb.rpc('public_menu',{p_branch_id:branch});
+  if(error){$('grid').innerHTML='<div class="msg">Gagal memuat. Coba refresh ya.</div>';return}
+  menu=data;render();
+}
+function render(){
+  const cats=['Semua',...new Set(menu.map(p=>p.category_name).filter(Boolean))];
+  $('tabs').innerHTML=cats.map(c=>`<div class="tab ${c===cat?'on':''}" onclick="cat='${c}';render()">${c}</div>`).join('');
+  // yang ada stok di atas
+  const list=menu.filter(p=>cat==='Semua'||p.category_name===cat).sort((a,b)=>(b.stok>0)-(a.stok>0));
+  $('grid').innerHTML=list.length?list.map(p=>{
+    const q=cart[p.id]||0, out=p.stok<=0;
+    return `<div class="item ${out?'out':''}">
+      ${q?`<div class="cnt">×${q}</div>`:''}
+      <div class="pic">${pic(p)}</div><div class="nm">${esc(p.name)}</div><div class="pr">${rp(p.price)}</div>
+      ${out?'<div class="badge">Habis untuk hari ini</div>':
+        `<div class="qty">${q?`<button onclick="add(${p.id},-1)">−</button>`:''}<button onclick="add(${p.id},1)">+</button></div>`}
+    </div>`}).join(''):'<div class="msg">Belum ada roti di kategori ini.</div>';
+  renderTray();
+}
+function add(id,d){
+  const p=menu.find(x=>x.id===id);const q=(cart[id]||0)+d;
+  if(q>p.stok){toast(`Stok ${p.name} tinggal ${p.stok}`);return}
+  if(q<=0)delete cart[id];else cart[id]=q;render();
+}
+function totals(){let n=0,t=0;for(const id in cart){const p=menu.find(x=>x.id==id);n+=cart[id];t+=p.price*cart[id]}return{n,t}}
+function renderTray(){
+  const {n,t}=totals();
+  $('hero').textContent=n?'Keluar oven, langsung ke tanganmu.':'Nampanmu masih kosong.';
+  let icons=[];for(const id in cart){const p=menu.find(x=>x.id==id);for(let i=0;i<Math.min(cart[id],6);i++)icons.push(EMOJI[p.category_name]||'🍞')}
+  $('tray').innerHTML=icons.length?icons.slice(0,24).map(e=>`<span>${e}</span>`).join(''):'<div class="empty">Taruh roti di sini</div>';
+  $('barCount').textContent=n?`${n} roti di nampan`:'Nampan kosong';
+  $('barTotal').textContent=rp(t);$('btnNext').disabled=!n;
+}
+function toast(m){alert(m)}
+function closeSheet(){$('sheet').classList.remove('show')}
+function openCheckout(){
+  const {t}=totals();
+  const lines=Object.keys(cart).map(id=>{const p=menu.find(x=>x.id==id);return `<div><span>${cart[id]}× ${esc(p.name)}</span><span>${rp(p.price*cart[id])}</span></div>`}).join('');
+  $('sheetBox').innerHTML=`<button class="close" onclick="closeSheet()">×</button><h2>Nampanmu</h2>
+    <div class="lines">${lines}<div class="tot"><span>Subtotal</span><span>${rp(t)}</span></div></div>
+    <label>Nama</label><input id="fName" autocomplete="name">
+    <label>No. WhatsApp</label><input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="08…">
+    <label>Catatan (opsional)</label><textarea id="fNote" rows="2" placeholder="mis. ambil jam 4 sore"></textarea>
+    <div class="err" id="fErr"></div>
+    <button class="btn full" id="btnOrder" onclick="placeOrder()">Pesan & bayar QRIS</button>`;
+  try{$('fName').value=localStorage.getItem('ib_name')||'';$('fPhone').value=localStorage.getItem('ib_phone')||''}catch(e){}
+  $('sheet').classList.add('show');
+}
+async function placeOrder(){
+  const name=$('fName').value.trim(),phone=$('fPhone').value.trim(),note=$('fNote').value.trim();
+  if(!name||phone.replace(/\D/g,'').length<9){$('fErr').textContent='Isi nama dan nomor WhatsApp dulu ya.';return}
+  try{localStorage.setItem('ib_name',name);localStorage.setItem('ib_phone',phone)}catch(e){}
+  $('btnOrder').disabled=true;$('btnOrder').textContent='Memproses…';
+  const items=Object.keys(cart).map(id=>({product_id:+id,qty:cart[id]}));
+  const {data,error}=await sb.rpc('create_online_order',{p_branch_id:branch,p_name:name,p_phone:phone,p_items:items,p_note:note||null});
+  if(error){$('fErr').textContent=error.message.replace(/^.*?: /,'');$('btnOrder').disabled=false;$('btnOrder').textContent='Pesan & bayar QRIS';load();return}
+  showPay(data[0],name,note);
+}
+function showPay(o,name,note){
+  const br=BRANCHES.find(b=>b.id===branch).name;
+  const tot=Math.round(o.total).toLocaleString('id-ID'),code=tot.slice(-3),head=tot.slice(0,-3);
+  const lines=Object.keys(cart).map(id=>{const p=menu.find(x=>x.id==id);return `${cart[id]}x ${p.name}`}).join('\n');
+  const msg=`Halo Indonesian Bakery, saya mau pesan 🙏\n\nNo. pesanan: #${o.order_id}\nCabang: ${br}\nNama: ${name}\n\n${lines}\n\nTotal transfer: Rp${tot}${note?`\nCatatan: ${note}`:''}\n\n(bukti bayar QRIS terlampir)`;
+  $('sheetBox').innerHTML=`<button class="close" onclick="done()">×</button><div class="pay">
+    <div style="color:var(--muted);font-size:14px">Pesanan #${o.order_id} · ${br}</div>
+    <h2 style="margin:8px 0 0">Bayar persis</h2>
+    <div class="amt">Rp${head}<em>${code}</em></div>
+    <div style="font-size:13px;color:var(--muted)">3 angka terakhir <b style="color:var(--maroon)">${code}</b> jadi penanda pesananmu, jangan dibulatkan ya</div>
+    <img src="${QRIS_IMG}" alt="QRIS Indonesian Bakery" onerror="this.outerHTML='<div class=note style=text-align:center>[gambar QRIS]</div>'">
+    <div class="note">1. Scan QRIS di atas, masukkan nominal <b>persis Rp${tot}</b>.<br>2. Screenshot bukti bayar.<br>3. Tekan tombol di bawah, kirim bukti di WhatsApp.<br>Pesanan diproses setelah pembayaran dicek.</div>
+    <a class="btn full" style="display:block;text-decoration:none" target="_blank" href="https://wa.me/${WA}?text=${encodeURIComponent(msg)}">Kirim bukti via WhatsApp</a>
+  </div>`;
+}
+function done(){cart={};closeSheet();load()}
+renderBranches();load();
+</script>
+</body>
+</html>
