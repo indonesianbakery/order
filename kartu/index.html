@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Kartu Stempel · Indonesian Bakery</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--cream:#F4EBDD;--card:#FBF6EE;--ink:#3B2416;--muted:#8A7563;--maroon:#7B2D3A;--line:#E3D5C2}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 'DM Sans',sans-serif}
+.wrap{max-width:440px;margin:0 auto;padding:22px 16px 40px}
+h1{font:800 26px Fraunces,serif;color:var(--maroon);margin:0 0 2px}.sub{color:var(--muted);margin:0 0 18px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:700 14px 'DM Sans';color:var(--muted)}
+.tabs button.on{background:var(--maroon);color:#fff;border-color:var(--maroon)}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font:16px 'DM Sans';background:#fff}
+.btn{width:100%;margin-top:16px;padding:14px;border:0;border-radius:14px;background:var(--maroon);color:#fff;font:700 16px 'DM Sans'}
+.btn.ghost{background:none;color:var(--muted);margin-top:8px;font-size:14px}
+.err{color:var(--maroon);font-size:13px;margin-top:8px;min-height:16px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0 6px}
+.st{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--line)}
+.st.on{border:0;background:var(--maroon);color:#fff}
+.st.gift{border-color:var(--maroon);color:var(--maroon)}
+.hi{font:800 20px Fraunces,serif;margin:0}.cnt{color:var(--muted);font-size:14px}
+.cp{border:2px dashed var(--maroon);border-radius:14px;padding:12px;margin-top:10px;color:var(--maroon);font-weight:700}
+.cp small{display:block;color:var(--muted);font-weight:500}
+.h{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.h:last-child{border:0}
+.note{font-size:13px;color:var(--muted);text-align:center;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kartu Stempel</h1>
+  <p class="sub">Indonesian Bakery · sejak 1985</p>
+
+  <div id="vForm">
+    <div class="tabs"><button id="tJoin" class="on" onclick="tab('join')">Daftar</button><button id="tCek" onclick="tab('cek')">Cek kartu</button></div>
+    <div class="box" id="fJoin">
+      <label>Nama</label><input id="jName" autocomplete="name">
+      <label>Nomor HP (WhatsApp)</label><input id="jPhone" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx">
+      <label>Tanggal lahir</label><input id="jBirth" type="date">
+      <button class="btn" onclick="join()">Daftar</button>
+      <div class="err" id="jErr"></div>
+      <p class="note">Tanggal lahir dipakai buat kirim hadiah ulang tahun 🎂</p>
+    </div>
+    <div class="box" id="fCek" style="display:none">
+      <label>Nomor HP</label><input id="cPhone" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx">
+      <button class="btn" onclick="cek()">Lihat kartu</button>
+      <div class="err" id="cErr"></div>
+    </div>
+  </div>
+
+  <div id="vCard" style="display:none">
+    <div class="box">
+      <p class="hi" id="kName"></p>
+      <div class="cnt" id="kCnt"></div>
+      <div class="grid" id="kGrid"></div>
+      <p class="note">Tiap belanja, sebut 4 angka terakhir nomor HP kamu ke kasir untuk dapat 1 stempel.</p>
+    </div>
+    <div class="box" id="kCpBox"><b>Kupon kamu</b><div id="kCp"></div></div>
+    <div class="box"><b>Riwayat</b><div id="kHist"></div></div>
+    <button class="btn" onclick="cek(phone)">Refresh</button>
+    <button class="btn ghost" onclick="logout()">Bukan kamu? Keluar</button>
+  </div>
+</div>
+<script>
+const sb = supabase.createClient('https://usfehuwxyvqvjhveeoxx.supabase.co','sb_publishable_sos2M20DNLhEk9FtHhvy8g_KCa7WyfQ',{auth:{persistSession:false}});
+const branch = new URLSearchParams(location.search).get('c');
+let phone = null;
+const $ = id => document.getElementById(id);
+function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
+function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function tab(t){$('tJoin').classList.toggle('on',t==='join');$('tCek').classList.toggle('on',t==='cek');$('fJoin').style.display=t==='join'?'':'none';$('fCek').style.display=t==='cek'?'':'none'}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmt(d){return new Date(d).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})}
+
+async function join(){
+  const n=$('jName').value.trim(), p=$('jPhone').value.trim(), b=$('jBirth').value||null;
+  $('jErr').textContent='';
+  if(!n||!p){$('jErr').textContent='Nama dan nomor HP wajib diisi';return}
+  const {data,error}=await sb.rpc('member_join',{p_name:n,p_phone:p,p_birth:b,p_branch:branch});
+  if(error){$('jErr').textContent=error.message.includes('tidak valid')?'Nomor HP tidak valid':'Gagal daftar, coba lagi';return}
+  if(data.existing) alert('Nomor ini sudah terdaftar. Ini kartu kamu ya!');
+  cek(p);
+}
+async function cek(p){
+  p = p || $('cPhone').value.trim(); $('cErr').textContent='';
+  if(!p){$('cErr').textContent='Isi nomor HP dulu';return}
+  const {data,error}=await sb.rpc('member_card',{p_phone:p});
+  if(error){$('cErr').textContent='Gagal memuat, coba lagi';return}
+  if(!data){store('ib_member',null);tab('join');$('vForm').style.display='';$('vCard').style.display='none';$('jPhone').value=p;$('jErr').textContent='Nomor belum terdaftar, daftar dulu ya';return}
+  phone=p; store('ib_member',p); render(data);
+}
+function render(d){
+  $('vForm').style.display='none';$('vCard').style.display='';
+  $('kName').textContent='Hai, '+d.name+'!';
+  $('kCnt').textContent=d.stamps+' / 10 stempel · '+(10-d.stamps)+' lagi dapat 1 roti isi gratis';
+  let g='';for(let i=1;i<=10;i++)g+=i<=d.stamps?'<div class="st on">✓</div>':(i===10?'<div class="st gift">🎁</div>':'<div class="st">'+i+'</div>');
+  $('kGrid').innerHTML=g;
+  $('kCpBox').style.display=d.coupons.length?'':'none';
+  $('kCp').innerHTML=d.coupons.map(c=>'<div class="cp">🎟️ '+esc(c.title)+'<small>Tunjukkan ke kasir'+(c.expires_at?' · berlaku s/d '+fmt(c.expires_at):'')+'</small></div>').join('');
+  $('kHist').innerHTML=d.history.length?d.history.map(h=>'<div class="h"><span>'+esc(h.note||'')+'</span><span>'+(h.delta>0?'+':'')+h.delta+' · '+fmt(h.created_at)+'</span></div>').join(''):'<p class="note">Belum ada stempel</p>';
+}
+function logout(){store('ib_member',null);phone=null;$('vCard').style.display='none';$('vForm').style.display='';tab('cek')}
+const saved=load('ib_member'); if(saved) cek(saved);
+</script>
+</body>
+</html>
