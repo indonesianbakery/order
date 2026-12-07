@@ -6,6 +6,7 @@
 <title>Kartu Stempel · Indonesian Bakery</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{--cream:#F4EBDD;--card:#FBF6EE;--ink:#3B2416;--muted:#8A7563;--maroon:#7B2D3A;--line:#E3D5C2}
 *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 'DM Sans',sans-serif}
@@ -27,6 +28,8 @@ input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;fo
 .cp{border:2px dashed var(--maroon);border-radius:14px;padding:12px;margin-top:10px;color:var(--maroon);font-weight:700}
 .cp small{display:block;color:var(--muted);font-weight:500}
 .h{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.h:last-child{border:0}
+#kQr{display:flex;justify-content:center;margin:14px 0 4px}#kQr img,#kQr canvas{background:#fff;padding:10px;border-radius:12px}
+.code{text-align:center;font:700 15px monospace;letter-spacing:2px}
 .note{font-size:13px;color:var(--muted);text-align:center;margin-top:6px}
 </style>
 </head>
@@ -57,7 +60,8 @@ input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;fo
       <p class="hi" id="kName"></p>
       <div class="cnt" id="kCnt"></div>
       <div class="grid" id="kGrid"></div>
-      <p class="note">Tiap belanja, sebut 4 angka terakhir nomor HP kamu ke kasir untuk dapat 1 stempel.</p>
+      <div id="kQr"></div><div class="code" id="kCode"></div>
+      <p class="note">Tiap belanja, tunjukkan QR ini ke kasir (atau sebut 4 angka terakhir nomor HP) untuk dapat 1 stempel.</p>
     </div>
     <div class="box" id="kCpBox"><b>Kupon kamu</b><div id="kCp"></div></div>
     <div class="box"><b>Riwayat</b><div id="kHist"></div></div>
@@ -99,6 +103,7 @@ function render(d){
   $('kCnt').textContent=d.stamps+' / 10 stempel · '+(10-d.stamps)+' lagi dapat 1 roti isi gratis';
   let g='';for(let i=1;i<=10;i++)g+=i<=d.stamps?'<div class="st on">✓</div>':(i===10?'<div class="st gift">🎁</div>':'<div class="st">'+i+'</div>');
   $('kGrid').innerHTML=g;
+  $('kQr').innerHTML='';if(d.code){new QRCode($('kQr'),{text:d.code,width:170,height:170,colorDark:'#3B2416'});$('kCode').textContent=d.code}
   $('kCpBox').style.display=d.coupons.length?'':'none';
   $('kCp').innerHTML=d.coupons.map(c=>'<div class="cp">🎟️ '+esc(c.title)+'<small>Tunjukkan ke kasir'+(c.expires_at?' · berlaku s/d '+fmt(c.expires_at):'')+'</small></div>').join('');
   $('kHist').innerHTML=d.history.length?d.history.map(h=>'<div class="h"><span>'+esc(h.note||'')+'</span><span>'+(h.delta>0?'+':'')+h.delta+' · '+fmt(h.created_at)+'</span></div>').join(''):'<p class="note">Belum ada stempel</p>';
