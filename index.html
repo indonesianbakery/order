@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{--cream:#F4EBDD;--card:#FBF6EE;--ink:#3B2416;--muted:#8A7563;--maroon:#7B2D3A;--green:#2E9E5B;--line:#E3D5C2}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -53,6 +54,24 @@ header p{color:var(--muted);font-size:15px;max-width:440px;margin:0 auto}
 .lines .tot{font-weight:700;font-size:16px;border:0}
 label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 input,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:15px 'DM Sans';color:var(--ink)}
+.mode{display:flex;gap:6px;max-width:320px;margin:10px auto 0;background:var(--card);border-radius:99px;padding:4px}
+.mode button{flex:1;border:0;background:none;padding:9px;border-radius:99px;font:700 14px 'DM Sans';color:var(--muted);cursor:pointer}
+.mode button.on{background:var(--maroon);color:#fff}
+.mbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.mstrip{display:flex;align-items:center;gap:10px}.mstrip .dots{color:var(--maroon);letter-spacing:2px;font-size:14px}
+.mini{background:var(--maroon);color:#fff;border:0;border-radius:12px;padding:10px 14px;font:700 13px 'DM Sans';cursor:pointer}
+.mtabs{display:flex;gap:6px;margin-bottom:10px}.mtabs button{flex:1;padding:9px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 13px 'DM Sans';color:var(--muted)}
+.mtabs button.on{background:var(--maroon);color:#fff;border-color:var(--maroon)}
+.ck{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink);margin-top:10px}.ck input{width:18px;height:18px;flex:none;margin-top:2px}
+.priv{font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
+.sgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0 6px}
+.st{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--line)}
+.st.on{border:0;background:var(--maroon);color:#fff}.st.gift{border-color:var(--maroon);color:var(--maroon)}
+.cp{border:2px dashed var(--maroon);border-radius:14px;padding:12px;margin-top:10px;color:var(--maroon);font-weight:700}
+.cp small{display:block;color:var(--muted);font-weight:500}.cp.used{border-color:var(--line);color:var(--muted)}
+.hrow{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+#mQr{display:flex;justify-content:center;margin:14px 0 4px}#mQr img,#mQr canvas{background:#fff;padding:10px;border-radius:12px}
+.small{font-size:13px;color:var(--muted);text-align:center;margin-top:6px}
 .pay{text-align:center}
 .pay .amt{font-family:'Fraunces',serif;font-size:40px;font-weight:800;margin:6px 0}
 .pay .amt em{font-style:normal;color:var(--maroon);background:#F6DCE0;border-radius:8px;padding:0 6px}
@@ -69,7 +88,9 @@ input,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px soli
     <h1 id="hero">Keluar oven, langsung ke tanganmu.</h1>
     <p>Pilih rotinya, taruh di nampan, bayar QRIS. Pesanan masuk ke WhatsApp kami.</p>
     <div class="branches" id="branches"></div>
+    <div class="mode"><button id="mT" onclick="setMode('tamu')">Tamu</button><button id="mM" onclick="setMode('member')">Member ⭐</button></div>
   </header>
+  <div id="memBox"></div>
   <div class="tray" style="margin:14px 0 4px"><div class="tray-in" id="tray"></div></div>
   <div class="tabs" id="tabs"></div>
   <div class="grid" id="grid"><div class="msg">Memuat roti…</div></div>
@@ -142,6 +163,7 @@ function renderTray(){
   $('tray').innerHTML=icons.length?icons.slice(0,24).map(e=>`<span>${e}</span>`).join(''):'<div class="empty">Taruh roti di sini</div>';
   $('barCount').textContent=n?`${n} roti di nampan`:'Nampan kosong';
   $('barTotal').textContent=rp(t);$('btnNext').disabled=!n;
+  if(mode==='member'&&mem&&n){const k=Math.floor(breadTotal()/25000);$('barCount').textContent=`${n} roti · +${k} stempel ⭐`}
 }
 function toast(m){alert(m)}
 function closeSheet(){$('sheet').classList.remove('show')}
@@ -156,6 +178,9 @@ function openCheckout(){
     <div class="err" id="fErr"></div>
     <button class="btn full" id="btnOrder" onclick="placeOrder()">Pesan & bayar QRIS</button>`;
   try{$('fName').value=localStorage.getItem('ib_name')||'';$('fPhone').value=localStorage.getItem('ib_phone')||''}catch(e){}
+  if(mode==='member'&&!mem){closeSheet();toast('Masuk / daftar member dulu ya, atau pilih mode Tamu');return}
+  if(mode==='member'&&mem){$('fName').value=mem.name;$('fPhone').value=memPhone;$('fPhone').readOnly=true;const k=Math.floor(breadTotal()/25000);
+    $('fErr').insertAdjacentHTML('beforebegin',`<div class="priv" style="color:var(--ink)">⭐ Pesanan member: roti terhitung <b>${rp(breadTotal())}</b> → <b>+${k} stempel</b> setelah pesanan selesai.<br><span style="color:var(--muted)">Tiap Rp25.000 roti = 1 stempel.</span></div>`)}
   $('sheet').classList.add('show');
 }
 async function placeOrder(){
@@ -164,11 +189,13 @@ async function placeOrder(){
   try{localStorage.setItem('ib_name',name);localStorage.setItem('ib_phone',phone)}catch(e){}
   $('btnOrder').disabled=true;$('btnOrder').textContent='Memproses…';
   const items=Object.keys(cart).map(id=>({product_id:+id,qty:cart[id]}));
-  const {data,error}=await sb.rpc('create_online_order',{p_branch_id:branch,p_name:name,p_phone:phone,p_items:items,p_note:note||null});
+  const {data,error}=await sb.rpc('create_online_order',{p_branch_id:branch,p_name:name,p_phone:phone,p_items:items,p_note:note||null,p_member:mode==='member'&&!!mem});
   if(error){$('fErr').textContent=error.message.replace(/^.*?: /,'');$('btnOrder').disabled=false;$('btnOrder').textContent='Pesan & bayar QRIS';load();return}
   showPay(data[0],name,note);
 }
+let curOrder=null;
 function showPay(o,name,note){
+  curOrder=o;
   const br=BRANCHES.find(b=>b.id===branch).name;
   const tot=Math.round(o.total).toLocaleString('id-ID'),code=tot.slice(-3),head=tot.slice(0,-3);
   const lines=Object.keys(cart).map(id=>{const p=menu.find(x=>x.id==id);return `${cart[id]}x ${p.name}`}).join('\n');
@@ -179,12 +206,112 @@ function showPay(o,name,note){
     <div class="amt">Rp${head}<em>${code}</em></div>
     <div style="font-size:13px;color:var(--muted)">3 angka terakhir <b style="color:var(--maroon)">${code}</b> jadi penanda pesananmu, jangan dibulatkan ya</div>
     <img src="${QRIS_IMG}" alt="QRIS Indonesian Bakery" onerror="this.outerHTML='<div class=note style=text-align:center>[gambar QRIS]</div>'">
-    <div class="note">1. Scan QRIS di atas, masukkan nominal <b>persis Rp${tot}</b>.<br>2. Screenshot bukti bayar.<br>3. Tekan tombol di bawah, kirim bukti di WhatsApp.<br>Pesanan diproses setelah pembayaran dicek.</div>
-    <a class="btn full" style="display:block;text-decoration:none" target="_blank" href="https://wa.me/${WA}?text=${encodeURIComponent(msg)}">Kirim bukti via WhatsApp</a>
+    <div class="note">1. Scan QRIS di atas, masukkan nominal <b>persis Rp${tot}</b>.<br>2. Screenshot bukti bayar.<br>3. Upload bukti di bawah, lalu kabari kami lewat WhatsApp.<br>Pesanan diproses setelah pembayaran dicek.</div>
+    <input type="file" id="proofFile" accept="image/*" style="display:none" onchange="uploadProof(this.files[0])">
+    <button class="btn full dark" id="btnProof" onclick="$('proofFile').click()">📎 Upload bukti bayar</button>
+    <div class="err" id="proofMsg" style="text-align:center"></div>
+    <a class="btn full" style="display:block;text-decoration:none;margin-top:10px" target="_blank" href="https://wa.me/${WA}?text=${encodeURIComponent(msg)}">Kabari via WhatsApp</a>
   </div>`;
 }
-function done(){cart={};closeSheet();load()}
-renderBranches();load();
+async function uploadProof(f){
+  if(!f||!curOrder)return;
+  if(f.size>5*1024*1024){$('proofMsg').textContent='Ukuran file maksimal 5MB';return}
+  const ext=((f.type.split('/')[1]||'jpg').replace('jpeg','jpg')).toLowerCase();
+  const path=curOrder.order_id+'-'+Math.random().toString(36).slice(2,10)+'.'+ext;
+  $('btnProof').disabled=true;$('btnProof').textContent='Mengupload…';$('proofMsg').textContent='';
+  const up=await sb.storage.from('order-proofs').upload(path,f,{contentType:f.type||'image/jpeg'});
+  if(up.error){$('proofMsg').textContent='Upload gagal, coba lagi atau kirim lewat WhatsApp';$('btnProof').disabled=false;$('btnProof').textContent='📎 Upload bukti bayar';return}
+  const {error}=await sb.rpc('set_order_proof',{p_order:curOrder.order_id,p_total:curOrder.total,p_path:path});
+  if(error){$('proofMsg').textContent='Gagal menyimpan bukti: '+error.message.replace(/^.*?: /,'');$('btnProof').disabled=false;$('btnProof').textContent='📎 Upload bukti bayar';return}
+  $('btnProof').textContent='✓ Bukti terkirim';$('proofMsg').style.color='var(--green)';$('proofMsg').textContent='Terima kasih! Pesananmu akan kami cek.';
+}
+function done(){cart={};closeSheet();load();if(mem)memLoad(memPhone)}
+
+// ===== MEMBER (kartu stempel) =====
+const qs=new URLSearchParams(location.search);
+let mode=qs.get('member')?'member':(ls('ib_mode')||'tamu'), mem=null, memPhone=null, stampIds=new Set(), joinBranch=qs.get('c'), mTabNow='masuk';
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}}
+function fmtD(d){const x=/^\d{4}-\d{2}-\d{2}$/.test(d)?new Date(d+'T00:00:00'):new Date(d);return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0')+'/'+x.getFullYear()}
+function dmask(el){let v=el.value.replace(/\D/g,'').slice(0,8);if(v.length>4)v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);else if(v.length>2)v=v.slice(0,2)+'/'+v.slice(2);el.value=v}
+function dmy2iso(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v||'');if(!m)return null;const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getDate()==+m[1]&&d.getMonth()==+m[2]-1?m[3]+'-'+m[2]+'-'+m[1]:null}
+function breadTotal(){let t=0;for(const id in cart){if(stampIds.has(+id)){const p=menu.find(x=>x.id==id);if(p)t+=p.price*cart[id]}}return t}
+function setMode(m){mode=m;ls('ib_mode',m);$('mT').classList.toggle('on',m==='tamu');$('mM').classList.toggle('on',m==='member');renderMem();renderTray()}
+function renderMem(){
+  const b=$('memBox');
+  if(mode!=='member'){b.innerHTML='';return}
+  if(mem){
+    b.innerHTML=`<div class="mbox mstrip"><div style="flex:1"><b>Hai, ${esc(mem.name)}!</b><div class="dots">${'●'.repeat(mem.stamps)}${'○'.repeat(Math.max(0,10-mem.stamps))} <span style="color:var(--muted);letter-spacing:0;font-size:12px">${mem.stamps}/10${mem.coupons.length?' · 🎟️ '+mem.coupons.length+' voucher':''}</span></div></div><button class="mini" onclick="openCard(1)">Kartu saya</button></div>`;
+    return;
+  }
+  const t=mTabNow;
+  b.innerHTML=`<div class="mbox"><div class="mtabs"><button class="${t==='masuk'?'on':''}" onclick="mTabNow='masuk';renderMem()">Masuk</button><button class="${t==='daftar'?'on':''}" onclick="mTabNow='daftar';renderMem()">Daftar member</button></div>`+
+  (t==='masuk'?`<label>Nomor HP</label><input id="lPhone" inputmode="tel" placeholder="08xxxxxxxxxx"><div class="err" id="lErr"></div><button class="btn full" style="background:var(--maroon)" onclick="memLogin()">Masuk</button>`
+  :`<label>Nama</label><input id="jName" autocomplete="name"><label>Nomor HP (WhatsApp)</label><input id="jPhone" inputmode="tel" placeholder="08xxxxxxxxxx">
+    <label>Tanggal lahir</label><input id="jBirth" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" oninput="dmask(this)">
+    <div class="priv"><b>Data kamu dipakai untuk apa?</b><br>Nama dan nomor HP dipakai untuk masuk dan mencatat stempel. Tanggal lahir dipakai untuk hadiah ulang tahun. Data hanya bisa dilihat pemilik toko dan tidak dibagikan ke pihak lain. Mau datamu diubah/dihapus? Bisa lewat menu Kartu saya.</div>
+    <label class="ck"><input type="checkbox" id="jConsent"> <span>Saya setuju data saya disimpan untuk program kartu stempel member. <b>(wajib)</b></span></label>
+    <label class="ck"><input type="checkbox" id="jPromo"> <span>Saya mau menerima info promo dari Indonesian Bakery lewat WhatsApp. (opsional)</span></label>
+    <div class="err" id="jErr"></div><button class="btn full" style="background:var(--maroon)" onclick="memJoin()">Daftar</button>`)+
+  `<div class="small">Tiap belanja roti Rp25.000 = 1 stempel · 10 stempel = voucher roti isi Rp7.000</div></div>`;
+}
+async function memLoad(p){
+  const {data,error}=await sb.rpc('member_card',{p_phone:p});
+  if(error)return 'err';
+  if(!data){mem=null;memPhone=null;ls('ib_member',null);return 'none'}
+  mem=data;memPhone=p;ls('ib_member',p);renderMem();renderTray();return 'ok';
+}
+async function memLogin(){
+  const p=$('lPhone').value.trim();if(!p){$('lErr').textContent='Isi nomor HP dulu';return}
+  const r=await memLoad(p);
+  if(r==='none'){mTabNow='daftar';renderMem();$('jPhone').value=p;$('jErr').textContent='Nomor belum terdaftar, daftar dulu ya'}
+  else if(r==='err')$('lErr').textContent='Gagal memuat, coba lagi';
+}
+async function memJoin(){
+  const n=$('jName').value.trim(),p=$('jPhone').value.trim(),bv=$('jBirth').value.trim(),b=dmy2iso(bv);$('jErr').textContent='';
+  if(!n||!p){$('jErr').textContent='Nama dan nomor HP wajib diisi';return}
+  if(bv&&!b){$('jErr').textContent='Tanggal lahir pakai format DD/MM/YYYY';return}
+  if(!$('jConsent').checked){$('jErr').textContent='Centang persetujuan dulu ya';return}
+  const {data,error}=await sb.rpc('member_join',{p_name:n,p_phone:p,p_birth:b,p_branch:joinBranch||branch,p_consent:true,p_promo:$('jPromo').checked});
+  if(error){$('jErr').textContent=error.message.includes('tidak valid')?'Nomor HP tidak valid':'Gagal daftar, coba lagi';return}
+  if(data.existing)alert('Nomor ini sudah terdaftar. Kamu langsung masuk ya!');
+  await memLoad(p);
+}
+function openCard(tab){
+  const d=mem;let g='';for(let i=1;i<=10;i++)g+=i<=d.stamps?'<div class="st on">✓</div>':(i===10?'<div class="st gift">🎁</div>':'<div class="st">'+i+'</div>');
+  const T=['','Kartu','Voucher'+(d.coupons.length?' ('+d.coupons.length+')':''),'Riwayat'];
+  let body='';
+  if(tab===1)body=`<div style="color:var(--muted);font-size:14px">${d.stamps}/10 stempel · ${10-d.stamps} lagi dapat voucher roti isi</div><div class="sgrid">${g}</div><div id="mQr"></div><div style="text-align:center;font:700 15px monospace;letter-spacing:2px">${esc(d.code||'')}</div><div class="small">Tunjukkan QR ini ke kasir tiap belanja di toko. Tiap belanja roti Rp25.000 = 1 stempel. 10 stempel = voucher roti isi Rp7.000.</div>`;
+  if(tab===2)body=(d.coupons.map(c=>'<div class="cp">🎟️ '+esc(c.title)+'<small>'+(c.value?'Senilai '+rp(c.value)+' · ':'')+(c.expires_at?'berlaku s/d '+fmtD(c.expires_at):'tanpa batas waktu')+'</small></div>').join('')||'<div class="small">Belum ada voucher aktif</div>')
+    +(d.used.length?'<div class="small" style="margin-top:14px">Sudah dipakai</div>'+d.used.map(c=>'<div class="cp used">'+esc(c.title)+'<small>dipakai '+fmtD(c.used_at)+'</small></div>').join(''):'')
+    +'<div class="small">Voucher dipakai di toko dengan menunjukkan QR di tab Kartu ke kasir. Kalau harga roti lebih dari Rp7.000, cukup bayar kekurangannya.</div>';
+  if(tab===3)body=d.history.length?d.history.map(h=>'<div class="hrow"><span>'+esc((h.note||'').replace(/ #\d+$/,''))+'</span><span>'+(h.delta>0?'+':'')+h.delta+' · '+fmtD(h.created_at)+'</span></div>').join(''):'<div class="small">Belum ada stempel</div>';
+  $('sheetBox').innerHTML=`<button class="close" onclick="closeSheet()">×</button><h2>Kartu member</h2>
+    <div class="mtabs">${[1,2,3].map(i=>`<button class="${i===tab?'on':''}" onclick="openCard(${i})">${T[i]}</button>`).join('')}</div>${body}
+    <label class="ck" style="margin-top:18px"><input type="checkbox" ${d.promo?'checked':''} onchange="sb.rpc('member_set_promo',{p_phone:memPhone,p_promo:this.checked});mem.promo=this.checked"> <span>Terima info promo lewat WhatsApp</span></label>
+    <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">✏️ Ubah / hapus data saya</summary>
+      <label>Yang mau diubah</label><select id="eWhat" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid var(--line);font:15px 'DM Sans'"><option>Nama</option><option>Nomor HP</option><option>Tanggal lahir</option><option>Hapus semua data saya</option><option>Lainnya</option></select>
+      <label>Data baru / keterangan</label><input id="eNew" placeholder="misal: 15/08/1995">
+      <button class="btn full" style="margin-top:12px;background:var(--maroon)" onclick="sendEdit()">Kirim permintaan via email</button>
+      <div class="small">Dikirim ke indonesianbakerypkb@gmail.com lewat aplikasi email di HP kamu.</div></details>
+    <button class="btn full dark" style="margin-top:16px" onclick="memLogout()">Keluar dari member</button>`;
+  $('sheet').classList.add('show');
+  if(tab===1&&d.code)new QRCode($('mQr'),{text:d.code,width:170,height:170,colorDark:'#3B2416'});
+}
+function sendEdit(){
+  const w=$('eWhat').value,n=$('eNew').value.trim();
+  if(!n&&!w.startsWith('Hapus')){alert('Isi data baru / keterangannya dulu');return}
+  const body='Nama: '+mem.name+'\nNomor HP terdaftar: '+memPhone+'\n\nPermintaan: '+w+'\nData baru / keterangan: '+(n||'-');
+  location.href='mailto:indonesianbakerypkb@gmail.com?subject='+encodeURIComponent('Perubahan data member - '+mem.name)+'&body='+encodeURIComponent(body);
+}
+function memLogout(){mem=null;memPhone=null;ls('ib_member',null);closeSheet();mTabNow='masuk';renderMem();renderTray()}
+
+(async()=>{
+  sb.rpc('public_stamp_products').then(({data})=>{stampIds=new Set((data||[]).map(Number));renderTray()});
+  if(joinBranch&&BRANCHES.some(b=>b.id===joinBranch))branch=joinBranch;
+  if(qs.get('member')&&!ls('ib_member'))mTabNow='daftar';
+  renderBranches();setMode(mode);load();
+  const saved=ls('ib_member');if(saved)await memLoad(saved);
+})();
 </script>
 </body>
 </html>
