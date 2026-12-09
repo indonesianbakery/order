@@ -72,6 +72,14 @@ input,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px soli
 .hrow{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
 #mQr{display:flex;justify-content:center;margin:14px 0 4px}#mQr img,#mQr canvas{background:#fff;padding:10px;border-radius:12px}
 .small{font-size:13px;color:var(--muted);text-align:center;margin-top:6px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.pick button{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:20px 12px;cursor:pointer;font-family:'DM Sans';color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px}
+.pick button span{font-size:34px}.pick button b{font-size:17px}.pick button small{color:var(--muted);font-size:12px}
+.pick button.on{border-color:var(--maroon);background:#fff;box-shadow:0 0 0 2px var(--maroon)}
+.back{background:none;border:0;color:var(--muted);font:500 14px 'DM Sans';padding:16px 0 0;cursor:pointer}
+.topinfo{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.topinfo .back{padding:12px 0}
+.hero3{font-size:26px;margin:6px 0 4px;text-align:center}
+.bar[hidden],.step[hidden]{display:none}
 .pay{text-align:center}
 .pay .amt{font-family:'Fraunces',serif;font-size:40px;font-weight:800;margin:6px 0}
 .pay .amt em{font-style:normal;color:var(--maroon);background:#F6DCE0;border-radius:8px;padding:0 6px}
@@ -83,20 +91,35 @@ input,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px soli
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div class="brand">Indonesian Bakery · sejak 1985</div>
-    <h1 id="hero">Keluar oven, langsung ke tanganmu.</h1>
-    <p>Pilih rotinya, taruh di nampan, bayar QRIS. Pesanan masuk ke WhatsApp kami.</p>
-    <div class="branches" id="branches"></div>
-    <div class="mode"><button id="mT" onclick="setMode('tamu')">Tamu</button><button id="mM" onclick="setMode('member')">Member ⭐</button></div>
-  </header>
-  <div id="memBox"></div>
+  <div id="s1" class="step">
+    <header>
+      <div class="brand">Indonesian Bakery · sejak 1985</div>
+      <h1>Mau pesan sebagai apa?</h1>
+      <p>Member dapat stempel tiap belanja roti Rp25.000. 10 stempel = voucher roti isi Rp7.000.</p>
+    </header>
+    <div class="pick">
+      <button id="mT" onclick="setMode('tamu')"><span>🙋</span><b>Tamu</b><small>Pesan tanpa daftar</small></button>
+      <button id="mM" onclick="setMode('member')"><span>⭐</span><b>Member</b><small>Kumpulkan stempel</small></button>
+    </div>
+    <div id="memBox"></div>
+    <button class="btn full" id="s1Next" onclick="goStep(2)">Lanjut</button>
+  </div>
+  <div id="s2" class="step" hidden>
+    <button class="back" onclick="goStep(1)">← Kembali</button>
+    <header><div class="brand" id="s2Who"></div><h1>Pilih cabang</h1><p>Ambil pesananmu di cabang yang dipilih.</p></header>
+    <div class="pick" id="branches"></div>
+  </div>
+  <div id="s3" class="step" hidden>
+    <div class="topinfo"><button class="back" onclick="goStep(2)">← Ganti cabang</button><span id="s3Who"></span></div>
+    <h1 id="hero" class="hero3">Keluar oven, langsung ke tanganmu.</h1>
+    <div id="memStrip"></div>
   <div class="tray" style="margin:14px 0 4px"><div class="tray-in" id="tray"></div></div>
   <div class="tabs" id="tabs"></div>
   <div class="grid" id="grid"><div class="msg">Memuat roti…</div></div>
+  </div>
 </div>
 
-<div class="bar"><div class="wrap">
+<div class="bar" id="bar" hidden><div class="wrap">
   <div class="info"><span id="barCount">Nampan kosong</span><b id="barTotal">Rp0</b></div>
   <button class="btn" id="btnNext" disabled onclick="openCheckout()">Lanjut</button>
 </div></div>
@@ -122,12 +145,12 @@ const pic=p=>PHOTO[p.id]?`<img src="${PHOTO[p.id]}" style="height:72px">`:(EMOJI
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function renderBranches(){
-  $('branches').innerHTML=BRANCHES.map(b=>`<button class="pill ${b.id===branch?'on':''}" onclick="setBranch('${b.id}')">${b.name}</button>`).join('');
+  $('branches').innerHTML=BRANCHES.map(b=>`<button class="${b.id===branch?'on':''}" onclick="setBranch('${b.id}')"><span>🏪</span><b>${b.name}</b><small>Pekanbaru</small></button>`).join('');
 }
 async function setBranch(id){
   if(id!==branch&&Object.keys(cart).length&&!confirm('Ganti cabang akan mengosongkan nampan. Lanjut?'))return;
-  branch=id;try{localStorage.setItem('ib_branch',id)}catch(e){}
-  cart={};cat='Semua';renderBranches();await load();
+  if(id!==branch||!menu.length){cart={};cat='Semua';branch=id;ls('ib_branch',id);await load()}
+  renderBranches();goStep(3);
 }
 async function load(){
   $('grid').innerHTML='<div class="msg">Memuat roti…</div>';
@@ -236,11 +259,21 @@ function dmask(el){let v=el.value.replace(/\D/g,'').slice(0,8);if(v.length>4)v=v
 function dmy2iso(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v||'');if(!m)return null;const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getDate()==+m[1]&&d.getMonth()==+m[2]-1?m[3]+'-'+m[2]+'-'+m[1]:null}
 function breadTotal(){let t=0;for(const id in cart){if(stampIds.has(+id)){const p=menu.find(x=>x.id==id);if(p)t+=p.price*cart[id]}}return t}
 function setMode(m){mode=m;ls('ib_mode',m);$('mT').classList.toggle('on',m==='tamu');$('mM').classList.toggle('on',m==='member');renderMem();renderTray()}
+function goStep(n){
+  if(n>=2&&mode==='member'&&!mem){toast('Masuk atau daftar member dulu ya, atau pilih Tamu');return}
+  [1,2,3].forEach(i=>$('s'+i).hidden=i!==n);$('bar').hidden=n!==3;
+  const who=mode==='member'&&mem?'⭐ '+mem.name:'🙋 Tamu';
+  $('s2Who').textContent=who;$('s3Who').textContent=who+' · '+(BRANCHES.find(b=>b.id===branch)||{}).name;
+  if(n===3&&!menu.length)load();
+  window.scrollTo(0,0);
+}
 function renderMem(){
-  const b=$('memBox');
+  const b=$('memBox'), st=$('memStrip');
+  $('s1Next').disabled=mode==='member'&&!mem;
+  st.innerHTML=mode==='member'&&mem?`<div class="mbox mstrip"><div style="flex:1"><div class="dots">${'●'.repeat(mem.stamps)}${'○'.repeat(Math.max(0,10-mem.stamps))} <span style="color:var(--muted);letter-spacing:0;font-size:12px">${mem.stamps}/10${mem.coupons.length?' · 🎟️ '+mem.coupons.length+' voucher':''}</span></div></div><button class="mini" onclick="openCard(1)">Kartu saya</button></div>`:'';
   if(mode!=='member'){b.innerHTML='';return}
   if(mem){
-    b.innerHTML=`<div class="mbox mstrip"><div style="flex:1"><b>Hai, ${esc(mem.name)}!</b><div class="dots">${'●'.repeat(mem.stamps)}${'○'.repeat(Math.max(0,10-mem.stamps))} <span style="color:var(--muted);letter-spacing:0;font-size:12px">${mem.stamps}/10${mem.coupons.length?' · 🎟️ '+mem.coupons.length+' voucher':''}</span></div></div><button class="mini" onclick="openCard(1)">Kartu saya</button></div>`;
+    b.innerHTML=`<div class="mbox mstrip"><div style="flex:1"><b>Hai, ${esc(mem.name)}!</b><div class="dots">${'●'.repeat(mem.stamps)}${'○'.repeat(Math.max(0,10-mem.stamps))} <span style="color:var(--muted);letter-spacing:0;font-size:12px">${mem.stamps}/10${mem.coupons.length?' · 🎟️ '+mem.coupons.length+' voucher':''}</span></div></div><button class="mini" onclick="openCard(1)">Kartu saya</button></div><div class="small">Bukan kamu? <a href="#" onclick="memLogout();return false">Keluar</a></div>`;
     return;
   }
   const t=mTabNow;
@@ -303,13 +336,13 @@ function sendEdit(){
   const body='Nama: '+mem.name+'\nNomor HP terdaftar: '+memPhone+'\n\nPermintaan: '+w+'\nData baru / keterangan: '+(n||'-');
   location.href='mailto:indonesianbakerypkb@gmail.com?subject='+encodeURIComponent('Perubahan data member - '+mem.name)+'&body='+encodeURIComponent(body);
 }
-function memLogout(){mem=null;memPhone=null;ls('ib_member',null);closeSheet();mTabNow='masuk';renderMem();renderTray()}
+function memLogout(){mem=null;memPhone=null;ls('ib_member',null);closeSheet();mTabNow='masuk';renderMem();renderTray();if($('s1').hidden)goStep(1)}
 
 (async()=>{
   sb.rpc('public_stamp_products').then(({data})=>{stampIds=new Set((data||[]).map(Number));renderTray()});
   if(joinBranch&&BRANCHES.some(b=>b.id===joinBranch))branch=joinBranch;
   if(qs.get('member')&&!ls('ib_member'))mTabNow='daftar';
-  renderBranches();setMode(mode);load();
+  renderBranches();setMode(mode);goStep(1);
   const saved=ls('ib_member');if(saved)await memLoad(saved);
 })();
 </script>
