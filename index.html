@@ -103,6 +103,7 @@ input,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px soli
     </div>
     <div id="memBox"></div>
     <button class="btn full" id="s1Next" onclick="goStep(2)">Lanjut</button>
+    <button class="btn full dark" style="margin-top:10px" onclick="openTrack()">🔎 Lacak pesanan</button>
   </div>
   <div id="s2" class="step" hidden>
     <button class="back" onclick="goStep(1)">← Kembali</button>
@@ -138,6 +139,7 @@ const EMOJI={'Donat':'🍩','Roti Isi':'🥐','Bunga':'🥯','Roti Tawar':'🍞'
 const PHOTO={}; // {product_id:'url'} kalau foto sudah ada
 
 const sb=supabase.createClient(SB_URL,SB_KEY);
+const nm=t=>String(t||'').replace(/\s*\|\s*/g,' ').trim();
 let branch=localStorage.getItem('ib_branch')||'melur', menu=[], cat='Semua', cart={};
 const rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
 const $=id=>document.getElementById(id);
@@ -167,7 +169,7 @@ function render(){
     const q=cart[p.id]||0, out=p.stok<=0;
     return `<div class="item ${out?'out':''}">
       ${q?`<div class="cnt">×${q}</div>`:''}
-      <div class="pic">${pic(p)}</div><div class="nm">${esc(p.name)}</div><div class="pr">${rp(p.price)}</div>
+      <div class="pic">${pic(p)}</div><div class="nm">${esc(nm(p.name))}</div><div class="pr">${rp(p.price)}</div>
       ${out?'<div class="badge">Habis untuk hari ini</div>':
         `<div class="qty">${q?`<button onclick="add(${p.id},-1)">−</button>`:''}<button onclick="add(${p.id},1)">+</button></div>`}
     </div>`}).join(''):'<div class="msg">Belum ada roti di kategori ini.</div>';
@@ -175,7 +177,7 @@ function render(){
 }
 function add(id,d){
   const p=menu.find(x=>x.id===id);const q=(cart[id]||0)+d;
-  if(q>p.stok){toast(`Stok ${p.name} tinggal ${p.stok}`);return}
+  if(q>p.stok){toast(`Stok ${nm(p.name)} tinggal ${p.stok}`);return}
   if(q<=0)delete cart[id];else cart[id]=q;render();
 }
 function totals(){let n=0,t=0;for(const id in cart){const p=menu.find(x=>x.id==id);n+=cart[id];t+=p.price*cart[id]}return{n,t}}
@@ -192,12 +194,13 @@ function toast(m){alert(m)}
 function closeSheet(){$('sheet').classList.remove('show')}
 function openCheckout(){
   const {t}=totals();
-  const lines=Object.keys(cart).map(id=>{const p=menu.find(x=>x.id==id);return `<div><span>${cart[id]}× ${esc(p.name)}</span><span>${rp(p.price*cart[id])}</span></div>`}).join('');
+  const lines=Object.keys(cart).map(id=>{const p=menu.find(x=>x.id==id);return `<div><span>${cart[id]}× ${esc(nm(p.name))}</span><span>${rp(p.price*cart[id])}</span></div>`}).join('');
   $('sheetBox').innerHTML=`<button class="close" onclick="closeSheet()">×</button><h2>Nampanmu</h2>
     <div class="lines">${lines}<div class="tot"><span>Subtotal</span><span>${rp(t)}</span></div></div>
     <label>Nama</label><input id="fName" autocomplete="name">
     <label>No. WhatsApp</label><input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="08…">
     <label>Catatan (opsional)</label><textarea id="fNote" rows="2" placeholder="mis. ambil jam 4 sore"></textarea>
+    <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:12px;cursor:pointer"><input type="checkbox" id="fWa" style="width:20px;height:20px;margin:2px 0 0;flex:none"><span>Kabari saya via WhatsApp kalau ada perubahan pesanan <span style="color:var(--muted)">(opsional)</span></span></label>
     <div class="err" id="fErr"></div>
     <button class="btn full" id="btnOrder" onclick="placeOrder()">Pesan & bayar QRIS</button>`;
   try{$('fName').value=localStorage.getItem('ib_name')||'';$('fPhone').value=localStorage.getItem('ib_phone')||''}catch(e){}
@@ -214,6 +217,9 @@ async function placeOrder(){
   const items=Object.keys(cart).map(id=>({product_id:+id,qty:cart[id]}));
   const {data,error}=await sb.rpc('create_online_order',{p_branch_id:branch,p_name:name,p_phone:phone,p_items:items,p_note:note||null,p_member:mode==='member'&&!!mem});
   if(error){$('fErr').textContent=error.message.replace(/^.*?: /,'');$('btnOrder').disabled=false;$('btnOrder').textContent='Pesan & bayar QRIS';load();return}
+  const wa=$('fWa')&&$('fWa').checked;
+  if(wa)sb.rpc('set_order_wa',{p_order:data[0].order_id,p_total:data[0].total,p_on:true});
+  try{const L=JSON.parse(ls('ib_orders')||'[]').filter(x=>x.id!==data[0].order_id);L.unshift({id:data[0].order_id,ph:phone.replace(/\D/g,'').slice(-4),d:Date.now()});ls('ib_orders',JSON.stringify(L.slice(0,10)))}catch(e){}
   showPay(data[0],name,note);
 }
 let curOrder=null;
@@ -221,10 +227,10 @@ function showPay(o,name,note){
   curOrder=o;
   const br=BRANCHES.find(b=>b.id===branch).name;
   const tot=Math.round(o.total).toLocaleString('id-ID'),code=tot.slice(-3),head=tot.slice(0,-3);
-  const lines=Object.keys(cart).map(id=>{const p=menu.find(x=>x.id==id);return `${cart[id]}x ${p.name}`}).join('\n');
+  const lines=Object.keys(cart).map(id=>{const p=menu.find(x=>x.id==id);return `${cart[id]}x ${nm(p.name)}`}).join('\n');
   const msg=`Halo Indonesian Bakery, saya mau pesan 🙏\n\nNo. pesanan: #${o.order_id}\nCabang: ${br}\nNama: ${name}\n\n${lines}\n\nTotal transfer: Rp${tot}${note?`\nCatatan: ${note}`:''}\n\n(bukti bayar QRIS terlampir)`;
   $('sheetBox').innerHTML=`<button class="close" onclick="done()">×</button><div class="pay">
-    <div style="color:var(--muted);font-size:14px">Pesanan #${o.order_id} · ${br}</div>
+    <div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:6px"><div style="font-size:13px;color:var(--muted)">Nomor pesananmu</div><div style="font-size:30px;font-weight:800;color:var(--maroon)">#${o.order_id}</div><div style="font-size:12px;color:var(--muted)">${br} · simpan nomor ini untuk <b>lacak pesanan</b></div></div>
     <h2 style="margin:8px 0 0">Bayar persis</h2>
     <div class="amt">Rp${head}<em>${code}</em></div>
     <div style="font-size:13px;color:var(--muted)">3 angka terakhir <b style="color:var(--maroon)">${code}</b> jadi penanda pesananmu, jangan dibulatkan ya</div>
@@ -247,6 +253,37 @@ async function uploadProof(f){
   const {error}=await sb.rpc('set_order_proof',{p_order:curOrder.order_id,p_total:curOrder.total,p_path:path});
   if(error){$('proofMsg').textContent='Gagal menyimpan bukti: '+error.message.replace(/^.*?: /,'');$('btnProof').disabled=false;$('btnProof').textContent='📎 Upload bukti bayar';return}
   $('btnProof').textContent='✓ Bukti terkirim';$('proofMsg').style.color='var(--green)';$('proofMsg').textContent='Terima kasih! Pesananmu akan kami cek.';
+}
+// ===== LACAK PESANAN =====
+function openTrack(id){
+  let L=[];try{L=JSON.parse(ls('ib_orders')||'[]')}catch(e){}
+  $('sheetBox').innerHTML=`<button class="close" onclick="closeSheet()">×</button><h2>🔎 Lacak pesanan</h2>
+    ${L.length?`<div style="margin:8px 0 4px;color:var(--muted);font-size:13px">Pesanan terakhirmu</div><div style="display:flex;flex-wrap:wrap;gap:6px">${L.map(x=>`<button class="mini" onclick="$('tId').value=${x.id};$('tPh').value='${x.ph}';doTrack()">#${x.id}</button>`).join('')}</div>`:''}
+    <label>Nomor pesanan</label><input id="tId" inputmode="numeric" placeholder="mis. 12" value="${id||''}">
+    <label>4 angka terakhir nomor WhatsApp</label><input id="tPh" inputmode="numeric" maxlength="4" placeholder="mis. 5678">
+    <button class="btn full" style="margin-top:14px" onclick="doTrack()">Lacak</button><div id="tRes"></div>`;
+  $('sheet').classList.add('show');
+}
+async function doTrack(){
+  const id=parseInt(($('tId').value||'').replace(/\D/g,'')),ph=($('tPh').value||'').replace(/\D/g,'');
+  if(!id||ph.length<4){$('tRes').innerHTML='<div class="err">Isi nomor pesanan dan 4 angka terakhir WhatsApp ya.</div>';return}
+  $('tRes').innerHTML='<div class="msg">Mencari…</div>';
+  const {data,error}=await sb.rpc('track_online_order',{p_order:id,p_phone:ph});
+  const o=data&&data[0];
+  if(error||!o){$('tRes').innerHTML='<div class="err">Pesanan tidak ditemukan. Cek lagi nomornya ya.</div>';return}
+  const steps=['Pesanan dibuat','Pembayaran dikonfirmasi','Sedang disiapkan','Siap diambil','Selesai'];
+  let at=0,label;
+  if(o.status==='batal'){label='❌ Pesanan dibatalkan'}
+  else if(o.status==='diambil'||o.store_status==='selesai'){at=4;label='✅ Selesai, terima kasih!'}
+  else if(o.store_status==='siap'){at=3;label='🛍️ Siap diambil di toko'}
+  else if(o.store_status==='diterima'||o.store_status==='diproses'){at=2;label='👩‍🍳 Sedang disiapkan'}
+  else if(o.status==='dibayar'){at=1;label='💳 Pembayaran dikonfirmasi'}
+  else{label=o.has_proof?'⏳ Bukti bayar sedang dicek':'⏳ Menunggu pembayaran'}
+  const br=(BRANCHES.find(b=>b.id===o.branch_id)||{}).name||o.branch_id;
+  $('tRes').innerHTML=`<div class="note" style="margin-top:14px"><div style="font-size:20px;font-weight:800;margin-bottom:6px">${label}</div>
+    <div style="color:var(--muted);font-size:13px">#${o.id} · ${esc(br)} · ambil ${fmtD(o.order_date)} · ${rp(o.total)}</div>
+    ${o.status==='batal'?'':`<div style="margin:10px 0">${steps.map((t,i)=>`<div style="padding:3px 0;${i<=at?'font-weight:700':'color:var(--muted)'}">${i<=at?'●':'○'} ${t}</div>`).join('')}</div>`}
+    <div style="font-size:14px">${(o.items||[]).map(i=>i.qty+'× '+esc(nm(i.name))).join('<br>')}</div></div>`;
 }
 function done(){cart={};closeSheet();load();if(mem)memLoad(memPhone)}
 
