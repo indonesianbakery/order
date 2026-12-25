@@ -289,7 +289,7 @@ async function placeOrder(){
   const wa=$('fWa')&&$('fWa').checked;
   if(wa)sb.rpc('set_order_wa',{p_order:data[0].order_id,p_total:data[0].total,p_on:true});
   try{const L=JSON.parse(ls('ib_orders')||'[]').filter(x=>x.id!==data[0].order_id);L.unshift({id:data[0].order_id,ph:phone.replace(/\D/g,'').slice(-4),d:Date.now()});ls('ib_orders',JSON.stringify(L.slice(0,10)))}catch(e){}
-  showPay(data[0],name,note);
+  data[0].ph=phone.replace(/\D/g,'').slice(-4);showPay(data[0],name,note);
 }
 let curOrder=null;
 function showPay(o,name,note){
@@ -304,23 +304,31 @@ function showPay(o,name,note){
     <div class="amt">Rp${head}<em>${code}</em></div>
     <div style="font-size:13px;color:var(--muted)">3 angka terakhir <b style="color:var(--maroon)">${code}</b> jadi penanda pesananmu, jangan dibulatkan ya</div>
     <img src="${QRIS_IMG}" alt="QRIS Indonesian Bakery" onerror="this.outerHTML='<div class=note style=text-align:center>[gambar QRIS]</div>'">
-    <div class="note">1. Scan QRIS di atas, masukkan nominal <b>persis Rp${tot}</b>.<br>2. Screenshot bukti bayar.<br>3. Upload bukti di bawah, lalu kabari kami lewat WhatsApp.<br>Pesanan diproses setelah pembayaran dicek.</div>
+    <div class="note">1. Scan QRIS di atas, masukkan nominal <b>persis Rp${tot}</b>.<br>2. Screenshot bukti bayar.<br>3. Upload bukti di bawah. <b>Pesanan baru masuk ke toko setelah bukti bayar diupload.</b></div>
     <input type="file" id="proofFile" accept="image/*" style="display:none" onchange="uploadProof(this.files[0])">
     <button class="btn full dark" id="btnProof" onclick="$('proofFile').click()">📎 Upload bukti bayar</button>
     <div class="err" id="proofMsg" style="text-align:center"></div>
     <a class="btn full" style="display:block;text-decoration:none;margin-top:10px" target="_blank" href="https://wa.me/${WA}?text=${encodeURIComponent(msg)}">Kabari via WhatsApp</a>
+    <button id="btnCancel" style="background:none;border:0;color:var(--muted);text-decoration:underline;font:500 14px 'DM Sans';padding:14px;cursor:pointer" onclick="cancelPay()">Batalkan pesanan</button>
   </div>`;
 }
+async function cancelOrder(id,ph){
+  if(!confirm('Batalkan pesanan #'+id+'?'))return false;
+  const {data,error}=await sb.rpc('cancel_online_order',{p_order:id,p_phone:ph});
+  if(error||!data){toast('Pesanan ini tidak bisa dibatalkan di sini. Kalau sudah bayar, hubungi kami lewat WhatsApp ya.');return false}
+  toast('Pesanan #'+id+' dibatalkan.');return true;
+}
+async function cancelPay(){ if(curOrder&&await cancelOrder(curOrder.order_id,curOrder.ph)){curOrder=null;closeSheet();load()} }
 async function uploadProof(f){
   if(!f||!curOrder)return;
   if(f.size>5*1024*1024){$('proofMsg').textContent='Ukuran file maksimal 5MB';return}
   const ext=((f.type.split('/')[1]||'jpg').replace('jpeg','jpg')).toLowerCase();
   const path=curOrder.order_id+'-'+Math.random().toString(36).slice(2,10)+'.'+ext;
-  $('btnProof').disabled=true;$('btnProof').textContent='Mengupload…';$('proofMsg').textContent='';
+  $('btnProof').disabled=true;$('btnProof').textContent='Mengupload…';$('proofMsg').textContent='';$('btnCancel').hidden=true;
   const up=await sb.storage.from('order-proofs').upload(path,f,{contentType:f.type||'image/jpeg'});
-  if(up.error){$('proofMsg').textContent='Upload gagal, coba lagi atau kirim lewat WhatsApp';$('btnProof').disabled=false;$('btnProof').textContent='📎 Upload bukti bayar';return}
+  if(up.error){$('proofMsg').textContent='Upload gagal, coba lagi atau kirim lewat WhatsApp';$('btnProof').disabled=false;$('btnCancel').hidden=false;$('btnProof').textContent='📎 Upload bukti bayar';return}
   const {error}=await sb.rpc('set_order_proof',{p_order:curOrder.order_id,p_total:curOrder.total,p_path:path});
-  if(error){$('proofMsg').textContent='Gagal menyimpan bukti: '+error.message.replace(/^.*?: /,'');$('btnProof').disabled=false;$('btnProof').textContent='📎 Upload bukti bayar';return}
+  if(error){$('proofMsg').textContent='Gagal menyimpan bukti: '+error.message.replace(/^.*?: /,'');$('btnProof').disabled=false;$('btnCancel').hidden=false;$('btnProof').textContent='📎 Upload bukti bayar';return}
   $('btnProof').textContent='✓ Bukti terkirim';$('proofMsg').style.color='var(--green)';$('proofMsg').textContent='Terima kasih! Pesananmu akan kami cek.';
 }
 // ===== LACAK PESANAN =====
@@ -352,7 +360,8 @@ async function doTrack(){
   $('tRes').innerHTML=`<div class="note" style="margin-top:14px"><div style="font-size:20px;font-weight:800;margin-bottom:6px">${label}</div>
     <div style="color:var(--muted);font-size:13px">#${o.id} · ${esc(br)} · ambil ${fmtD(o.order_date)} · ${rp(o.total)}</div>
     ${o.status==='batal'?'':`<div style="margin:10px 0">${steps.map((t,i)=>`<div style="padding:3px 0;${i<=at?'font-weight:700':'color:var(--muted)'}">${i<=at?'●':'○'} ${t}</div>`).join('')}</div>`}
-    <div style="font-size:14px">${(o.items||[]).map(i=>i.qty+'× '+esc(nm(i.name))).join('<br>')}</div></div>`;
+    <div style="font-size:14px">${(o.items||[]).map(i=>i.qty+'× '+esc(nm(i.name))).join('<br>')}</div>
+    ${o.status==='menunggu_bayar'?(o.has_proof?`<div style="margin-top:10px;font-size:13px;color:var(--muted)">Sudah bayar dan mau batal? <a target="_blank" href="https://wa.me/${WA}?text=${encodeURIComponent('Halo Indonesian Bakery, saya mau membatalkan pesanan #'+o.id)}">Hubungi kami via WhatsApp</a></div>`:`<button class="mini" style="margin-top:12px" onclick="cancelOrder(${o.id},'${ph}').then(ok=>ok&&doTrack())">Batalkan pesanan</button>`):''}</div>`;
 }
 function done(){cart={};closeSheet();load();if(mem)memLoad(memPhone)}
 
