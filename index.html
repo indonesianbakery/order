@@ -29,6 +29,7 @@ header p{color:var(--muted);font-size:15px;max-width:440px;margin:0 auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding:18px 0}
 .item{background:var(--card);border-radius:18px;padding:14px 10px 12px;text-align:center;position:relative}
 .item .pic{font-size:54px;height:72px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 6px 6px rgba(80,40,10,.18))}
+.item .pic:has(img){height:110px;filter:none;margin:-4px -4px 6px}
 .item .nm{font-weight:700;font-size:14px;margin-top:6px;min-height:36px;display:flex;align-items:center;justify-content:center}
 .item .pr{color:var(--muted);font-size:13px;margin:2px 0 10px}
 .item .cnt{position:absolute;top:10px;right:12px;font-size:12px;font-weight:700;color:var(--maroon)}
@@ -156,7 +157,7 @@ function renderWhen(){
 function setPick(v){ pickDate=v; if(isToday()){ for(const id in cart){ const p=menu.find(x=>x.id==id); if(p&&cart[id]>p.stok){ if(p.stok>0) cart[id]=p.stok; else delete cart[id]; } } } renderWhen(); render(); }
 const rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
 const $=id=>document.getElementById(id);
-const pic=p=>PHOTO[p.id]?`<img src="${PHOTO[p.id]}" style="height:72px">`:(EMOJI[p.category_name]||'🍞');
+const pic=p=>{const u=p.photo_url||PHOTO[p.id];return u?`<img src="${esc(u)}" loading="lazy" alt="" style="width:100%;height:110px;object-fit:cover;border-radius:12px" onerror="this.replaceWith(document.createTextNode('${EMOJI[p.category_name]||'🍞'}'))">`:(EMOJI[p.category_name]||'🍞')};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function renderBranches(){
