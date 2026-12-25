@@ -21,6 +21,7 @@ header p{color:var(--muted);font-size:15px;max-width:440px;margin:0 auto}
 .branches{display:flex;gap:8px;justify-content:center;margin:18px 0 6px}
 .pill{border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:9px 16px;border-radius:99px;font:500 14px 'DM Sans';cursor:pointer}
 .pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.when{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;align-items:center}.when .wb{padding:9px 14px;border-radius:22px;border:1.5px solid var(--line);background:#fff;font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}.when .wb.on{background:var(--ink);color:#fff;border-color:var(--ink)}.when input{width:auto !important;flex:0 0 auto;padding:8px 10px;border-radius:22px;border:1.5px solid var(--line);font-size:14px;background:#fff}.when .wn{width:100%;font-size:12px;color:var(--muted)}
 .tabs{display:flex;gap:20px;overflow-x:auto;padding:14px 2px 0;border-bottom:1px solid var(--line);scrollbar-width:none;position:sticky;top:0;background:var(--cream);z-index:5}
 .tabs::-webkit-scrollbar{display:none}
 .tab{white-space:nowrap;padding:0 0 10px;color:var(--muted);font-size:14px;cursor:pointer;border-bottom:2.5px solid transparent}
@@ -114,6 +115,7 @@ input,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px soli
     <div class="topinfo"><button class="back" onclick="goStep(2)">← Ganti cabang</button><span id="s3Who"></span></div>
     <h1 id="hero" class="hero3">Keluar oven, langsung ke tanganmu.</h1>
     <div id="memStrip"></div>
+  <div id="when" class="when"></div>
   <div class="tray" style="margin:14px 0 4px"><div class="tray-in" id="tray"></div></div>
   <div class="tabs" id="tabs"></div>
   <div class="grid" id="grid"><div class="msg">Memuat roti…</div></div>
@@ -141,6 +143,17 @@ const PHOTO={}; // {product_id:'url'} kalau foto sudah ada
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const nm=t=>String(t||'').replace(/\s*\|\s*/g,' ').trim();
 let branch=localStorage.getItem('ib_branch')||'melur', menu=[], cat='Semua', cart={};
+const dstr=d=>d.toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'});
+const todayStr=()=>dstr(new Date()), addDays=n=>dstr(new Date(Date.now()+n*86400000));
+let pickDate=todayStr();
+const isToday=()=>pickDate===todayStr();
+const fmtPick=()=>isToday()?'hari ini':new Date(pickDate+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'});
+function renderWhen(){
+  const b=(v,l)=>`<button class="wb ${pickDate===v?'on':''}" onclick="setPick('${v}')">${l}</button>`, other=!isToday()&&pickDate!==addDays(1);
+  $('when').innerHTML=b(todayStr(),'Ambil hari ini')+b(addDays(1),'Besok')+`<input type="date" min="${addDays(1)}" max="${addDays(14)}" value="${other?pickDate:''}" onchange="if(this.value)setPick(this.value)" title="Pilih tanggal lain" class="${other?'on':''}">`
+    +`<div class="wn">${isToday()?'Yang ready sekarang aja ya, jumlah ikut stok hari ini.':'📅 Pesan untuk '+fmtPick()+' — semua menu bisa dipesan, kami siapkan untukmu.'}</div>`;
+}
+function setPick(v){ pickDate=v; if(isToday()){ for(const id in cart){ const p=menu.find(x=>x.id==id); if(p&&cart[id]>p.stok){ if(p.stok>0) cart[id]=p.stok; else delete cart[id]; } } } renderWhen(); render(); }
 const rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
 const $=id=>document.getElementById(id);
 const pic=p=>PHOTO[p.id]?`<img src="${PHOTO[p.id]}" style="height:72px">`:(EMOJI[p.category_name]||'🍞');
@@ -164,9 +177,10 @@ function render(){
   const cats=['Semua',...new Set(menu.map(p=>p.category_name).filter(Boolean))];
   $('tabs').innerHTML=cats.map(c=>`<div class="tab ${c===cat?'on':''}" onclick="cat='${c}';render()">${c}</div>`).join('');
   // yang ada stok di atas
-  const list=menu.filter(p=>cat==='Semua'||p.category_name===cat).sort((a,b)=>(b.stok>0)-(a.stok>0));
+  renderWhen();
+  const list=menu.filter(p=>cat==='Semua'||p.category_name===cat).sort((a,b)=>isToday()?(b.stok>0)-(a.stok>0):0);
   $('grid').innerHTML=list.length?list.map(p=>{
-    const q=cart[p.id]||0, out=p.stok<=0;
+    const q=cart[p.id]||0, out=isToday()&&p.stok<=0;
     return `<div class="item ${out?'out':''}">
       ${q?`<div class="cnt">×${q}</div>`:''}
       <div class="pic">${pic(p)}</div><div class="nm">${esc(nm(p.name))}</div><div class="pr">${rp(p.price)}</div>
@@ -177,7 +191,7 @@ function render(){
 }
 function add(id,d){
   const p=menu.find(x=>x.id===id);const q=(cart[id]||0)+d;
-  if(q>p.stok){toast(`Stok ${nm(p.name)} tinggal ${p.stok}`);return}
+  if(isToday()&&q>p.stok){toast(`Stok ${nm(p.name)} tinggal ${p.stok} untuk hari ini. Mau pesan untuk besok?`);return}
   if(q<=0)delete cart[id];else cart[id]=q;render();
 }
 function totals(){let n=0,t=0;for(const id in cart){const p=menu.find(x=>x.id==id);n+=cart[id];t+=p.price*cart[id]}return{n,t}}
@@ -197,6 +211,7 @@ function openCheckout(){
   const lines=Object.keys(cart).map(id=>{const p=menu.find(x=>x.id==id);return `<div><span>${cart[id]}× ${esc(nm(p.name))}</span><span>${rp(p.price*cart[id])}</span></div>`}).join('');
   $('sheetBox').innerHTML=`<button class="close" onclick="closeSheet()">×</button><h2>Nampanmu</h2>
     <div class="lines">${lines}<div class="tot"><span>Subtotal</span><span>${rp(t)}</span></div></div>
+    <div class="priv" style="color:var(--ink);margin-top:8px">📅 Ambil: <b>${esc(fmtPick())}</b></div>
     <label>Nama</label><input id="fName" autocomplete="name">
     <label>No. WhatsApp</label><input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="08…">
     <label>Catatan (opsional)</label><textarea id="fNote" rows="2" placeholder="mis. ambil jam 4 sore"></textarea>
@@ -215,7 +230,7 @@ async function placeOrder(){
   try{localStorage.setItem('ib_name',name);localStorage.setItem('ib_phone',phone)}catch(e){}
   $('btnOrder').disabled=true;$('btnOrder').textContent='Memproses…';
   const items=Object.keys(cart).map(id=>({product_id:+id,qty:cart[id]}));
-  const {data,error}=await sb.rpc('create_online_order',{p_branch_id:branch,p_name:name,p_phone:phone,p_items:items,p_note:note||null,p_member:mode==='member'&&!!mem});
+  const {data,error}=await sb.rpc('create_online_order',{p_branch_id:branch,p_name:name,p_phone:phone,p_items:items,p_note:note||null,p_member:mode==='member'&&!!mem,p_pickup:isToday()?null:pickDate});
   if(error){$('fErr').textContent=error.message.replace(/^.*?: /,'');$('btnOrder').disabled=false;$('btnOrder').textContent='Pesan & bayar QRIS';load();return}
   const wa=$('fWa')&&$('fWa').checked;
   if(wa)sb.rpc('set_order_wa',{p_order:data[0].order_id,p_total:data[0].total,p_on:true});
@@ -228,7 +243,7 @@ function showPay(o,name,note){
   const br=BRANCHES.find(b=>b.id===branch).name;
   const tot=Math.round(o.total).toLocaleString('id-ID'),code=tot.slice(-3),head=tot.slice(0,-3);
   const lines=Object.keys(cart).map(id=>{const p=menu.find(x=>x.id==id);return `${cart[id]}x ${nm(p.name)}`}).join('\n');
-  const msg=`Halo Indonesian Bakery, saya mau pesan 🙏\n\nNo. pesanan: #${o.order_id}\nCabang: ${br}\nNama: ${name}\n\n${lines}\n\nTotal transfer: Rp${tot}${note?`\nCatatan: ${note}`:''}\n\n(bukti bayar QRIS terlampir)`;
+  const msg=`Halo Indonesian Bakery, saya mau pesan 🙏\n\nNo. pesanan: #${o.order_id}\nCabang: ${br}\nNama: ${name}\nAmbil: ${fmtPick()}\n\n${lines}\n\nTotal transfer: Rp${tot}${note?`\nCatatan: ${note}`:''}\n\n(bukti bayar QRIS terlampir)`;
   $('sheetBox').innerHTML=`<button class="close" onclick="done()">×</button><div class="pay">
     <div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:6px"><div style="font-size:13px;color:var(--muted)">Nomor pesananmu</div><div style="font-size:30px;font-weight:800;color:var(--maroon)">#${o.order_id}</div><div style="font-size:12px;color:var(--muted)">${br} · simpan nomor ini untuk <b>lacak pesanan</b></div></div>
     <h2 style="margin:8px 0 0">Bayar persis</h2>
