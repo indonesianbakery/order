@@ -39,7 +39,13 @@ header p{color:var(--muted);font-size:15px;max-width:440px;margin:0 auto}
 .qty button{width:34px;height:34px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 6px rgba(60,30,10,.12);font:700 18px 'DM Sans';color:var(--ink);cursor:pointer}
 .tray{background:linear-gradient(90deg,#C98A4B,#DDA265 20%,#C68646 45%,#D99B5C 70%,#C17F40);border-radius:20px;padding:12px;box-shadow:inset 0 0 0 6px rgba(120,60,20,.25),0 10px 24px rgba(90,45,10,.25)}
 .tray-in{background:repeating-linear-gradient(90deg,#D9A066 0 26px,#D29758 26px 30px,#DDA66C 30px 70px,#CF9455 70px 73px);border-radius:12px;min-height:130px;display:flex;flex-wrap:wrap;gap:4px;align-content:center;justify-content:center;padding:12px}
-.tray-in span{font-size:40px;filter:drop-shadow(0 4px 3px rgba(70,30,0,.3));animation:drop .35s ease}
+.tray-in{position:relative;overflow:hidden;touch-action:pan-y}
+.tray-in .tk{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;display:flex;align-items:center;justify-content:center;font-size:42px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;filter:drop-shadow(0 5px 4px rgba(70,30,0,.32));will-change:transform}
+.tray-in .tk img{max-width:64px;max-height:64px;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.tray-in .tk.drag{cursor:grabbing;z-index:9;filter:drop-shadow(0 12px 10px rgba(70,30,0,.35))}
+.tray-in .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.pick button.soon{opacity:.45;filter:grayscale(1);cursor:not-allowed;position:relative}
+.pick button.soon small{font-weight:700}
 .tray-in .empty{font-family:'Fraunces',serif;font-size:20px;color:rgba(70,35,10,.55);font-weight:700}
 @keyframes drop{from{transform:translateY(-18px) scale(1.2);opacity:0}}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:var(--cream);border-top:1px solid var(--line);z-index:10}
@@ -101,7 +107,7 @@ input,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1.5px soli
     </header>
     <div class="pick">
       <button id="mT" onclick="setMode('tamu')"><span>🙋</span><b>Tamu</b><small>Pesan tanpa daftar</small></button>
-      <button id="mM" onclick="setMode('member')"><span>⭐</span><b>Member</b><small>Kumpulkan stempel</small></button>
+      <button id="mM" class="soon" onclick="toast('Member segera hadir ya ✨')" aria-disabled="true"><span>⭐</span><b>Member</b><small>Segera hadir</small></button>
     </div>
     <div id="memBox"></div>
     <button class="btn full" id="s1Next" onclick="goStep(2)">Lanjut</button>
@@ -191,16 +197,57 @@ function render(){
   renderTray();
 }
 function add(id,d){
+  if(d>0){ const ev=window.event, b=ev&&ev.target&&ev.target.closest&&ev.target.closest('.item'); const r=b&&(b.querySelector('.pic')||b).getBoundingClientRect(); addFrom=r?{x:r.left+r.width/2,y:r.top+r.height/2}:null; }
   const p=menu.find(x=>x.id===id);const q=(cart[id]||0)+d;
   if(isToday()&&q>p.stok){toast(`Stok ${nm(p.name)} tinggal ${p.stok} untuk hari ini. Mau pesan untuk besok?`);return}
   if(q<=0)delete cart[id];else cart[id]=q;render();
 }
 function totals(){let n=0,t=0;for(const id in cart){const p=menu.find(x=>x.id==id);n+=cart[id];t+=p.price*cart[id]}return{n,t}}
+// ===== nampan interaktif: roti jatuh ke nampan & bisa digeser =====
+let tokens=[], addFrom=null;
+function tokenHtml(p){ const u=p.photo_url||PHOTO[p.id]; return u?`<img src="${esc(u)}" alt="" draggable="false">`:(EMOJI[p.category_name]||'🍞'); }
+function syncTray(){
+  const box=$('tray'); if(!box) return;
+  const want={}; let total=0;
+  for(const id in cart){ want[id]=Math.min(cart[id],6); }
+  // buang token yang kelebihan
+  tokens=tokens.filter(t=>{ const keep=(want[t.id]||0)>0; if(keep) want[t.id]--; else t.el.remove(); return keep; });
+  if(!box.querySelector('.empty')) box.insertAdjacentHTML('afterbegin','<div class="empty">Taruh roti di sini</div>');
+  box.querySelector('.empty').style.display = (tokens.length || Object.values(want).some(v=>v>0)) ? 'none' : '';
+  const W=box.clientWidth||300, H=box.clientHeight||130;
+  for(const id in want){ for(let i=0;i<want[id]&&tokens.length<30;i++){
+    const p=menu.find(x=>x.id==id); if(!p) continue;
+    const el=document.createElement('div'); el.className='tk'; el.innerHTML=tokenHtml(p);
+    const x=36+Math.random()*Math.max(10,W-72), y=36+Math.random()*Math.max(10,H-72), rot=Math.round(Math.random()*40-20);
+    el.style.left=x+'px'; el.style.top=y+'px'; el.style.transform=`rotate(${rot}deg)`;
+    box.appendChild(el); const t={id,el,x,y,rot}; tokens.push(t); dragable(t,box);
+    // animasi jatuh: dari kartu yang dipencet (kalau ada), melengkung lalu mantul di nampan
+    const br=box.getBoundingClientRect(); let dx=0, dy=-160;
+    if(addFrom){ dx=addFrom.x-(br.left+x); dy=addFrom.y-(br.top+y); }
+    el.animate([
+      {transform:`translate(${dx}px,${dy}px) rotate(${rot-120}deg) scale(1.15)`, opacity:.9},
+      {transform:`translate(${dx*.35}px,${Math.min(dy,-40)*.5-60}px) rotate(${rot-40}deg) scale(1.08)`, offset:.55},
+      {transform:`translate(0,0) rotate(${rot}deg) scale(1)`, offset:.82},
+      {transform:`translate(0,-10px) rotate(${rot}deg) scale(1.02)`, offset:.91},
+      {transform:`translate(0,0) rotate(${rot}deg) scale(1)`}
+    ],{duration:650+Math.random()*120, easing:'cubic-bezier(.3,.6,.4,1)'});
+  }}
+  addFrom=null;
+}
+function dragable(t,box){
+  t.el.addEventListener('pointerdown',e=>{
+    e.preventDefault(); t.el.setPointerCapture(e.pointerId); t.el.classList.add('drag'); box.appendChild(t.el);
+    const br=box.getBoundingClientRect(), ox=e.clientX-br.left-t.x, oy=e.clientY-br.top-t.y;
+    t.el.style.transform=`rotate(${t.rot}deg) scale(1.12)`;
+    const mv=ev=>{ const W=box.clientWidth, H=box.clientHeight; t.x=Math.max(26,Math.min(W-26,ev.clientX-br.left-ox)); t.y=Math.max(26,Math.min(H-26,ev.clientY-br.top-oy)); t.el.style.left=t.x+'px'; t.el.style.top=t.y+'px'; };
+    const up=()=>{ t.el.classList.remove('drag'); t.el.style.transform=`rotate(${t.rot}deg)`; t.el.animate([{transform:`rotate(${t.rot}deg) scale(1.12)`},{transform:`rotate(${t.rot}deg) scale(.94)`},{transform:`rotate(${t.rot}deg) scale(1)`}],{duration:220}); t.el.removeEventListener('pointermove',mv); t.el.removeEventListener('pointerup',up); t.el.removeEventListener('pointercancel',up); };
+    t.el.addEventListener('pointermove',mv); t.el.addEventListener('pointerup',up); t.el.addEventListener('pointercancel',up);
+  });
+}
 function renderTray(){
   const {n,t}=totals();
   $('hero').textContent=n?'Keluar oven, langsung ke tanganmu.':'Nampanmu masih kosong.';
-  let icons=[];for(const id in cart){const p=menu.find(x=>x.id==id);for(let i=0;i<Math.min(cart[id],6);i++)icons.push(EMOJI[p.category_name]||'🍞')}
-  $('tray').innerHTML=icons.length?icons.slice(0,24).map(e=>`<span>${e}</span>`).join(''):'<div class="empty">Taruh roti di sini</div>';
+  syncTray();
   $('barCount').textContent=n?`${n} roti di nampan`:'Nampan kosong';
   $('barTotal').textContent=rp(t);$('btnNext').disabled=!n;
   if(mode==='member'&&mem&&n){const k=Math.floor(breadTotal()/25000);$('barCount').textContent=`${n} roti · +${k} stempel ⭐`}
@@ -305,13 +352,13 @@ function done(){cart={};closeSheet();load();if(mem)memLoad(memPhone)}
 
 // ===== MEMBER (kartu stempel) =====
 const qs=new URLSearchParams(location.search);
-let mode=qs.get('member')?'member':(ls('ib_mode')||'tamu'), mem=null, memPhone=null, stampIds=new Set(), joinBranch=qs.get('c'), mTabNow='masuk';
+let mode='tamu', /* member: segera hadir */ mem=null, memPhone=null, stampIds=new Set(), joinBranch=qs.get('c'), mTabNow='masuk';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}}
 function fmtD(d){const x=/^\d{4}-\d{2}-\d{2}$/.test(d)?new Date(d+'T00:00:00'):new Date(d);return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0')+'/'+x.getFullYear()}
 function dmask(el){let v=el.value.replace(/\D/g,'').slice(0,8);if(v.length>4)v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);else if(v.length>2)v=v.slice(0,2)+'/'+v.slice(2);el.value=v}
 function dmy2iso(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v||'');if(!m)return null;const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getDate()==+m[1]&&d.getMonth()==+m[2]-1?m[3]+'-'+m[2]+'-'+m[1]:null}
 function breadTotal(){let t=0;for(const id in cart){if(stampIds.has(+id)){const p=menu.find(x=>x.id==id);if(p)t+=p.price*cart[id]}}return t}
-function setMode(m){mode=m;ls('ib_mode',m);$('mT').classList.toggle('on',m==='tamu');$('mM').classList.toggle('on',m==='member');renderMem();renderTray()}
+function setMode(m){if(m==='member')m='tamu';mode=m;ls('ib_mode',m);$('mT').classList.toggle('on',m==='tamu');$('mM').classList.toggle('on',m==='member');renderMem();renderTray()}
 function goStep(n){
   if(n>=2&&mode==='member'&&!mem){toast('Masuk atau daftar member dulu ya, atau pilih Tamu');return}
   [1,2,3].forEach(i=>$('s'+i).hidden=i!==n);$('bar').hidden=n!==3;
