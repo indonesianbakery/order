@@ -29,6 +29,7 @@ header p{color:var(--muted);font-size:15px;max-width:440px;margin:0 auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;padding:18px 0}
 .item{background:var(--card);border-radius:18px;padding:14px 10px 12px;text-align:center;position:relative}
 .item .pic{font-size:54px;height:72px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 6px 6px rgba(80,40,10,.18))}
+.item .sisa{font-size:12px;font-weight:700;color:var(--green);margin:-2px 0 6px}.item .sisa.low{color:#C0392B}
 .item .pic:has(img){height:110px;filter:none;margin:-4px -4px 6px}
 .item .nm{font-weight:700;font-size:14px;margin-top:6px;min-height:36px;display:flex;align-items:center;justify-content:center}
 .item .pr{color:var(--muted);font-size:13px;margin:2px 0 10px}
@@ -190,7 +191,7 @@ function render(){
     const q=cart[p.id]||0, out=isToday()&&p.stok<=0;
     return `<div class="item ${out?'out':''}">
       ${q?`<div class="cnt">×${q}</div>`:''}
-      <div class="pic">${pic(p)}</div><div class="nm">${esc(nm(p.name))}</div><div class="pr">${rp(p.price)}</div>
+      <div class="pic">${pic(p)}</div><div class="nm">${esc(nm(p.name))}</div><div class="pr">${rp(p.price)}</div>${isToday()&&!out?`<div class="sisa ${p.stok-q<=2?'low':''}">sisa ${Math.max(0,p.stok-q)}</div>`:''}
       ${out?'<div class="badge">Habis untuk hari ini</div>':
         `<div class="qty">${q?`<button onclick="add(${p.id},-1)">−</button>`:''}<button onclick="add(${p.id},1)">+</button></div>`}
     </div>`}).join(''):'<div class="msg">Belum ada roti di kategori ini.</div>';
